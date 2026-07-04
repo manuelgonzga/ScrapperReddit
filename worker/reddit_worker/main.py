@@ -82,7 +82,7 @@ def _process_item(item, keyword_cache, model, SessionLocal, config) -> None:
         for hit in hits:
             row = insert_hit(session, hit)
             channels = get_active_notification_channels(session, hit["user_id"])
-            all_sent = True
+            all_sent = bool(channels)
             for channel in channels:
                 sent = False
                 if channel["type"] == "discord":
