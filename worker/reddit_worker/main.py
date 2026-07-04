@@ -20,6 +20,8 @@ from .repository import (
 )
 from .stream_processing import handle_item
 
+RETRY_DELAY_SECONDS = 1.0
+
 
 def run() -> None:
     config = load_config()
@@ -45,19 +47,45 @@ def run() -> None:
         user_agent=config.reddit_user_agent,
     )
     subreddit = reddit.subreddit("all")
+    submission_stream = subreddit.stream.submissions(pause_after=0, skip_existing=True)
+    comment_stream = subreddit.stream.comments(pause_after=0, skip_existing=True)
 
     backoff = 0.0
     while True:
         try:
-            for item in subreddit.stream.submissions(pause_after=0, skip_existing=True):
+            for item in submission_stream:
                 if item is None:
-                    continue
+                    break
+                _process_item(item, keyword_cache, model, SessionLocal, config)
+                backoff = 0.0
+            for item in comment_stream:
+                if item is None:
+                    break
                 _process_item(item, keyword_cache, model, SessionLocal, config)
                 backoff = 0.0
         except Exception as exc:
             backoff = next_backoff_seconds(backoff)
             print(f"[worker] stream error: {exc}. Reconnecting in {backoff}s")
             time.sleep(backoff)
+
+
+def _classify_with_retry(text, keyword, model):
+    for attempt in range(2):
+        try:
+            return classify_intent(text, keyword, model)
+        except IntentClassificationError as exc:
+            if attempt == 0:
+                time.sleep(RETRY_DELAY_SECONDS)
+                continue
+            print(f"[worker] classification failed after retry: {exc}")
+            return {"score": 0, "reply": None}
+
+
+def _send_with_retry(send_fn, *args) -> bool:
+    if send_fn(*args):
+        return True
+    time.sleep(RETRY_DELAY_SECONDS)
+    return send_fn(*args)
 
 
 def _process_item(item, keyword_cache, model, SessionLocal, config) -> None:
@@ -67,11 +95,7 @@ def _process_item(item, keyword_cache, model, SessionLocal, config) -> None:
     keywords = keyword_cache.get()
 
     def classify_fn(text, keyword):
-        try:
-            return classify_intent(text, keyword, model)
-        except IntentClassificationError as exc:
-            print(f"[worker] classification failed: {exc}")
-            return {"score": 0, "reply": None}
+        return _classify_with_retry(text, keyword, model)
 
     hits = handle_item(text, url, subreddit_name, keywords, classify_fn)
     if not hits:
@@ -86,9 +110,9 @@ def _process_item(item, keyword_cache, model, SessionLocal, config) -> None:
             for channel in channels:
                 sent = False
                 if channel["type"] == "discord":
-                    sent = send_discord(channel["target"], hit, requests.post)
+                    sent = _send_with_retry(send_discord, channel["target"], hit, requests.post)
                 elif channel["type"] == "telegram":
-                    sent = send_telegram(config.telegram_bot_token, channel["target"], hit, requests.post)
+                    sent = _send_with_retry(send_telegram, config.telegram_bot_token, channel["target"], hit, requests.post)
                 all_sent = all_sent and sent
             mark_notified(session, row.id, all_sent)
     finally:

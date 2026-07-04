@@ -1,6 +1,8 @@
 import os
 from dataclasses import dataclass
 
+from dotenv import load_dotenv
+
 
 @dataclass
 class Config:
@@ -13,6 +15,7 @@ class Config:
 
 
 def load_config() -> Config:
+    load_dotenv()
     return Config(
         reddit_client_id=_require_env("REDDIT_CLIENT_ID"),
         reddit_client_secret=_require_env("REDDIT_CLIENT_SECRET"),

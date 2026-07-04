@@ -5,7 +5,10 @@ def send_discord(webhook_url: str, hit: dict, http_post) -> bool:
         f"{hit['post_url']}\n\n"
         f"Respuesta sugerida:\n{hit.get('suggested_reply') or '(sin respuesta sugerida)'}"
     )
-    response = http_post(webhook_url, json={"content": content}, timeout=10)
+    try:
+        response = http_post(webhook_url, json={"content": content}, timeout=10)
+    except Exception:
+        return False
     return 200 <= response.status_code < 300
 
 
@@ -17,5 +20,8 @@ def send_telegram(bot_token: str, chat_id: str, hit: dict, http_post) -> bool:
         f"{hit['post_url']}\n\n"
         f"Respuesta sugerida:\n{hit.get('suggested_reply') or '(sin respuesta sugerida)'}"
     )
-    response = http_post(url, json={"chat_id": chat_id, "text": text}, timeout=10)
+    try:
+        response = http_post(url, json={"chat_id": chat_id, "text": text}, timeout=10)
+    except Exception:
+        return False
     return 200 <= response.status_code < 300
