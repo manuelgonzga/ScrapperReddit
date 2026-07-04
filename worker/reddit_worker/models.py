@@ -11,7 +11,7 @@ class User(Base):
 
     id = Column(Integer, primary_key=True)
     email = Column(String, unique=True, nullable=False)
-    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+    created_at = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
 
     keywords = relationship("Keyword", back_populates="user")
     notification_channels = relationship("NotificationChannel", back_populates="user")
@@ -52,4 +52,4 @@ class Hit(Base):
     score = Column(Integer, nullable=False)
     suggested_reply = Column(Text, nullable=True)
     notified = Column(Boolean, default=False, nullable=False)
-    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+    created_at = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
