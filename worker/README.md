@@ -20,7 +20,7 @@ python -m pytest -v
 
 ## Manual staging validation (before each release)
 
-The PRAW stream loop in `main.py` cannot be exercised in CI — validate manually:
+The PRAW stream loop in `main.py` cannot be exercised in CI, validate manually:
 
 1. Insert a test user, an active keyword (e.g. `text="programador React"`, low `threshold` like `10` so it's easy to trigger), and a Discord notification channel row (webhook URL of a private test server) directly into the staging database.
 2. Run `python -m reddit_worker.main` from the `worker/` directory.
